@@ -1,0 +1,11 @@
+# sims & build products
+*.vcd
+*.out
+*.log
+*.wlf
+*.jou
+*.str
+hw/sim/work/
+hw/build/
+__pycache__/
+.venv/
