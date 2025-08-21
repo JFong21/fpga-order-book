@@ -11,7 +11,7 @@ package order_book_pkg;
   localparam logic ASK = 1'b1;
 
   // Parameters (tune later)
-  parameter int PRICE_BITS  = 16;
+  parameter int PRICE_BITS  = $clog2(2048); // 11 bits for price index
   parameter int QTY_BITS    = 32;
   parameter int LEVELS      = 2048;
   parameter int PIPE_CYCLES = 2;

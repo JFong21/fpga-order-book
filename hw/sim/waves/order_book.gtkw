@@ -1,0 +1,61 @@
+[*]
+[*] GTKWave Analyzer v3.3.107 (w)1999-2020 BSI
+[*] Thu Aug 21 15:22:22 2025
+[*]
+[dumpfile] "/Users/josephfong/Documents/Projects/FPGA/fpga_orderbook/hw/scripts/waves.vcd"
+[dumpfile_mtime] "Thu Aug 21 15:19:34 2025"
+[dumpfile_size] 14968
+[savefile] "/Users/josephfong/Documents/Projects/FPGA/fpga_orderbook/hw/sim/waves/order_book.gtkw"
+[timestart] 0
+[size] 1470 920
+[pos] -1 -1
+*-16.896502 131700 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] tb_order_book.
+[treeopen] tb_order_book.dut.
+[sst_width] 193
+[signals_width] 184
+[sst_expanded] 1
+[sst_vpaned_height] 270
+@22
+tb_order_book.dut.ask_px[10:0]
+tb_order_book.dut.ask_qty[31:0]
+@28
+tb_order_book.dut.ask_we
+@22
+tb_order_book.dut.best_ask_px[10:0]
+tb_order_book.dut.best_ask_qty[31:0]
+tb_order_book.dut.best_bid_px[10:0]
+tb_order_book.dut.best_bid_qty[31:0]
+tb_order_book.dut.bid_px[10:0]
+tb_order_book.dut.bid_qty[31:0]
+@28
+tb_order_book.dut.bid_we
+tb_order_book.dut.clk
+@22
+tb_order_book.dut.in_event[77:0]
+@28
+tb_order_book.dut.in_ready
+tb_order_book.dut.in_valid
+tb_order_book.dut.out_valid
+tb_order_book.dut.rst_n
+@200
+-BID RAM
+@22
+tb_order_book.dut.bid_bram.\mem[0][31:0]
+tb_order_book.dut.bid_bram.\mem[1][31:0]
+tb_order_book.dut.bid_bram.\mem[2][31:0]
+tb_order_book.dut.bid_bram.\mem[3][31:0]
+tb_order_book.dut.bid_bram.\mem[4][31:0]
+tb_order_book.dut.bid_bram.\mem[5][31:0]
+tb_order_book.dut.bid_bram.\mem[6][31:0]
+tb_order_book.dut.bid_bram.\mem[7][31:0]
+tb_order_book.dut.bid_bram.\mem[8][31:0]
+tb_order_book.dut.bid_bram.\mem[9][31:0]
+tb_order_book.dut.bid_bram.\mem[10][31:0]
+tb_order_book.dut.bid_bram.\mem[11][31:0]
+tb_order_book.dut.bid_bram.\mem[12][31:0]
+tb_order_book.dut.bid_bram.\mem[13][31:0]
+tb_order_book.dut.bid_bram.\mem[14][31:0]
+tb_order_book.dut.bid_bram.\mem[15][31:0]
+[pattern_trace] 1
+[pattern_trace] 0

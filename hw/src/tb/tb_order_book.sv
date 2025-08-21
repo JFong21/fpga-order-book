@@ -45,22 +45,37 @@ module tb_order_book;
     rst_n = 1;
     @(posedge clk);
 
+    for (integer i = 0; i < 16; i++) begin
+      send_event(MSG_ADD, BID, i, 32'h500 + i);
+      repeat (PIPE_CYCLES) @(posedge clk);
+      $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
+        best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
+    end
+    for (integer i = 0; i < 16; i++) begin
+      send_event(MSG_ADD, BID, i, 32'h400 + i);
+      repeat (PIPE_CYCLES) @(posedge clk);
+      $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
+        best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
+    end
+
     // a few demo events (just to see signals change)
-    send_event(MSG_ADD, BID, 16'd1000, 32'd500);
-    repeat (PIPE_CYCLES) @(posedge clk);
-    $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
-      best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
+    // send_event(MSG_ADD, BID, 16'd12, 32'h500);
+    // repeat (PIPE_CYCLES) @(posedge clk);
+    // $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
+    //   best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
 
-    send_event(MSG_ADD, ASK, 16'd1002, 32'd400);
-    repeat (PIPE_CYCLES) @(posedge clk);
-    $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
-      best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
+    // send_event(MSG_ADD, ASK, 16'd11, 32'h400);
+    // repeat (PIPE_CYCLES) @(posedge clk);
+    // $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
+    //   best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
 
 
-    send_event(MSG_MOD, ASK, 16'd500, 32'd123); // modify existing bid
-    repeat (PIPE_CYCLES) @(posedge clk);
-    $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
-      best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
+    // send_event(MSG_MOD, ASK, 16'd1, 32'h123); // modify existing bid
+    // repeat (PIPE_CYCLES) @(posedge clk);
+    // $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
+    //   best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
+
+      // TODO: Send events to test BRAM implementation on several addresses
     // end sim
     repeat (10) @(posedge clk);
     $finish;
