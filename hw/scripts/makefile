@@ -16,11 +16,17 @@ all: run
 sim:
 	$(IVERILOG) -g2012 -o $(OUT) $(RTL_SRCS) $(TB_SRCS)
 
+sim_debug:
+	$(IVERILOG) -g2012 -DDEBUG -o $(OUT) $(RTL_SRCS) $(TB_SRCS)
+
 run: sim
 	$(VVP) $(OUT)
 
+run_debug: sim_debug
+	$(VVP) $(OUT)
+
 waves:
-	open -a gtkwave waves.vcd
+	gtkwave -a ../sim/waves/order_book.gtkw waves.vcd &
 
 clean:
 	rm -f $(OUT) waves.vcd *.vcd *.log
