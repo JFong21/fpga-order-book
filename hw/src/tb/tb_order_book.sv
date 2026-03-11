@@ -75,7 +75,7 @@ module tb_order_book;
     // $display("best_bid_px=%0d qty=%0d | best_ask_px=%0d qty=%0d",
     //   best_bid_px, best_bid_qty, best_ask_px, best_ask_qty);
 
-      // TODO: Send events to test BRAM implementation on several addresses
+    // TODO: Send events to test BRAM implementation on several addresses
     // end sim
     repeat (10) @(posedge clk);
     $finish;
