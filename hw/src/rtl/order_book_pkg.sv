@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 package order_book_pkg;
   // Message encoding
   typedef enum logic [1:0] {
@@ -10,11 +11,11 @@ package order_book_pkg;
   localparam logic BID = 1'b0;
   localparam logic ASK = 1'b1;
 
-  // Parameters (tune later)
+  // Shared defaults for the current single-symbol L2 core.
   parameter int PRICE_BITS  = $clog2(2048); // 11 bits for price index
   parameter int QTY_BITS    = 32;
   parameter int LEVELS      = 2048;
-  parameter int PIPE_CYCLES = 2;
+  parameter int PIPE_CYCLES = 3;
 
   typedef struct packed {
     msg_e                      msg_type;

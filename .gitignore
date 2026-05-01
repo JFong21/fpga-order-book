@@ -5,6 +5,13 @@
 *.wlf
 *.jou
 *.str
+*.pb
+*.wdb
+*.wcfg
+*.Xil
+xsim.dir/
+webtalk/
+vivado_pid*.str
 hw/sim/work/
 hw/build/
 __pycache__/

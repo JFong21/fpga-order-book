@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 module bram_2p #(
   parameter AW = 11,                // 2^11 = 2048 entries
   parameter DW = 32,
@@ -17,10 +18,16 @@ module bram_2p #(
 );
   logic [DW-1:0] mem [0:(1 << AW)-1];
 
+  initial begin
+    for (int i = 0; i < (1 << AW); i++) mem[i] = '0;
+  end
+
   always_ff @(posedge clk) begin
     if (a_we) mem[a_addr] <= a_wdata;
     a_rdata <= mem[a_addr];
-    if (b_we) mem[b_addr] <= b_wdata;
+    if (b_we) begin
+      mem[b_addr] <= b_wdata;
+    end
     b_rdata <= mem[b_addr];
   end
 
