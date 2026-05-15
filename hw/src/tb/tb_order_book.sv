@@ -511,7 +511,7 @@ module tb_order_book;
       rst_n = 1'b0;
       repeat (4) @(posedge clk);
       rst_n = 1'b1;
-      @(posedge clk);
+      @(posedge in_ready);  // wait for post-reset BRAM flush to complete
 
       ref_init();
       sb_head = sb_tail;  // flush any stale scoreboard entries
@@ -553,7 +553,7 @@ module tb_order_book;
 
     repeat (5) @(posedge clk);
     rst_n = 1'b1;
-    @(posedge clk);
+    @(posedge in_ready);  // wait for post-reset BRAM flush to complete
 
     // ── Existing directed tests ────────────────────────────────────────────────
 

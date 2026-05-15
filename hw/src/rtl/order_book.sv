@@ -31,14 +31,13 @@ module order_book #(
   logic                      bid_b_we,    ask_b_we;
   logic [ADDR_BITS_P-1:0]    bid_b_addr,  ask_b_addr;
   logic [QTY_BITS_P-1:0]     bid_b_wdata, ask_b_wdata;
-  logic [LEVELS_P-1:0]       bid_level_valid, ask_level_valid;
 
   // Pipeline stage registers
   logic                      s0_valid, s1_valid, s2_valid;
   event_t                    s0_event, s1_event;
-  logic [QTY_BITS_P-1:0]     s1_old_qty, s1_new_qty, s1_bram_old_qty;
+  logic [QTY_BITS_P-1:0]     s1_old_qty, s1_new_qty;
 
-  // best_tracker outputs — wired directly to module outputs (no S3 register).
+  // best_tracker outputs
   logic [PRICE_BITS_P-1:0]   s2_best_bid_px,  s2_best_ask_px;
   logic [QTY_BITS_P-1:0]     s2_best_bid_qty, s2_best_ask_qty;
 
@@ -49,23 +48,27 @@ module order_book #(
 
   logic                      overflow_seen;
 
+  // Post-reset flush state: count 0..LEVELS_P-1 writing zero to every BRAM
+  // address via port B. The MSB going high signals completion; in_ready is
+  // held low until then. Port B is idle during flush (s1_valid=0).
+  logic [ADDR_BITS_P:0]      flush_cnt;
+  logic                      flushing;
+
+  assign flushing = ~flush_cnt[ADDR_BITS_P];
+  assign in_ready = ~flushing;
+
   // ── Wiring ─────────────────────────────────────────────────────────────────
 
-  assign in_ready = 1'b1;
-
-  // Present the live input price to the synchronous BRAM read ports. The data
-  // is then available for the event when it advances from S0 to S1.
   assign rd_bid_addr = in_event.price_idx[ADDR_BITS_P-1:0];
   assign rd_ask_addr = in_event.price_idx[ADDR_BITS_P-1:0];
 
-  // Combinatorial BRAM write from S1 commit — same timing as the mirror BRAMs
-  // in best_tracker so the read at S0+1 always sees the committed value.
-  assign bid_b_we    = s1_valid && (s1_event.side == BID);
-  assign ask_b_we    = s1_valid && (s1_event.side == ASK);
-  assign bid_b_addr  = s1_event.price_idx[ADDR_BITS_P-1:0];
-  assign ask_b_addr  = s1_event.price_idx[ADDR_BITS_P-1:0];
-  assign bid_b_wdata = s1_new_qty;
-  assign ask_b_wdata = s1_new_qty;
+  // Port B: flush writes take priority; normal commit path used once live.
+  assign bid_b_we    = flushing ? 1'b1                         : (s1_valid && (s1_event.side == BID));
+  assign ask_b_we    = flushing ? 1'b1                         : (s1_valid && (s1_event.side == ASK));
+  assign bid_b_addr  = flushing ? flush_cnt[ADDR_BITS_P-1:0]  : s1_event.price_idx[ADDR_BITS_P-1:0];
+  assign ask_b_addr  = flushing ? flush_cnt[ADDR_BITS_P-1:0]  : s1_event.price_idx[ADDR_BITS_P-1:0];
+  assign bid_b_wdata = flushing ? '0                           : s1_new_qty;
+  assign ask_b_wdata = flushing ? '0                           : s1_new_qty;
 
   initial begin
     if (PIPE_CYCLES_P != 2)
@@ -87,8 +90,6 @@ module order_book #(
   );
 
   // ── Best tracker ───────────────────────────────────────────────────────────
-  // Driven by s1_valid/registers; registered outputs are wired directly to
-  // module outputs and are valid at the same posedge s2_valid goes high.
 
   best_tracker #(
     .PRICE_BITS_P (PRICE_BITS_P),
@@ -146,22 +147,24 @@ module order_book #(
 
   // ── S1 combinatorial new_qty ───────────────────────────────────────────────
 
-  always_comb begin
+  always_comb
     s1_new_qty = apply_event(s1_old_qty, s1_event);
-    if (s0_event.side == BID)
-      s1_bram_old_qty = bid_level_valid[s0_event.price_idx] ? bid_a_rdata : '0;
-    else
-      s1_bram_old_qty = ask_level_valid[s0_event.price_idx] ? ask_a_rdata : '0;
+
+  // ── Flush counter ─────────────────────────────────────────────────────────
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)      flush_cnt <= '0;
+    else if (flushing) flush_cnt <= flush_cnt + 1'b1;
   end
 
   // ── S0: accept and latch ───────────────────────────────────────────────────
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      s0_valid    <= 1'b0;
-      s0_event    <= '0;
+      s0_valid <= 1'b0;
+      s0_event <= '0;
     end else begin
-      s0_valid <= in_valid;
+      s0_valid <= in_valid && ~flushing;
       if (in_valid)
         s0_event <= in_event;
     end
@@ -171,7 +174,7 @@ module order_book #(
   // Priority:
   //   1. S1 holds a result for the same (side, price) → forward s1_new_qty.
   //   2. Last committed event hit the same (side, price) → forward last_new_qty.
-  //   3. Otherwise: synchronous BRAM read issued from the S0 input event.
+  //   3. Otherwise: BRAM read from S0. Clean post-flush, so no validity mask needed.
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -189,26 +192,21 @@ module order_book #(
                  (s0_event.price_idx == last_addr))
           s1_old_qty <= last_new_qty;
         else
-          s1_old_qty <= s1_bram_old_qty;
+          s1_old_qty <= (s0_event.side == BID) ? bid_a_rdata : ask_a_rdata;
       end
     end
   end
 
-  // ── S2: commit quantity to BRAM ────────────────────────────────────────────
-  // Best tracking is handled entirely by best_tracker (instantiated above),
-  // which receives the same commit_valid / commit_qty signals and updates its
-  // own registered outputs in the same clock cycle.
+  // ── S2: commit ────────────────────────────────────────────────────────────
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      s2_valid        <= 1'b0;
-      last_valid      <= 1'b0;
-      last_side       <= 1'b0;
-      last_addr       <= '0;
-      last_new_qty    <= '0;
-      overflow_seen   <= 1'b0;
-      bid_level_valid <= '0;
-      ask_level_valid <= '0;
+      s2_valid      <= 1'b0;
+      last_valid    <= 1'b0;
+      last_side     <= 1'b0;
+      last_addr     <= '0;
+      last_new_qty  <= '0;
+      overflow_seen <= 1'b0;
     end else begin
       s2_valid <= s1_valid;
 
@@ -220,20 +218,13 @@ module order_book #(
         last_side    <= s1_event.side;
         last_addr    <= s1_event.price_idx;
         last_new_qty <= s1_new_qty;
-
-        if (s1_event.side == BID)
-          bid_level_valid[s1_event.price_idx] <= (s1_new_qty != '0);
-        else
-          ask_level_valid[s1_event.price_idx] <= (s1_new_qty != '0);
       end else begin
         last_valid <= 1'b0;
       end
     end
   end
 
-  // ── Output: combinatorial from S2 ─────────────────────────────────────────
-  // best_tracker registers update at the same posedge s2_valid goes high,
-  // so no extra register stage is needed.
+  // ── Outputs ───────────────────────────────────────────────────────────────
 
   assign out_valid    = s2_valid;
   assign best_bid_px  = s2_best_bid_px;
