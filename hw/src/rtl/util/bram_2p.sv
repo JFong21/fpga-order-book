@@ -25,9 +25,10 @@ module bram_2p #(
   always_ff @(posedge clk) begin
     if (a_we) mem[a_addr] <= a_wdata;
     a_rdata <= mem[a_addr];
-    if (b_we) begin
-      mem[b_addr] <= b_wdata;
-    end
+  end
+
+  always_ff @(posedge clk) begin
+    if (b_we) mem[b_addr] <= b_wdata;
     b_rdata <= mem[b_addr];
   end
 
