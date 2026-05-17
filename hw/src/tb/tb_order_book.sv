@@ -203,12 +203,8 @@ module tb_order_book;
         err_count++;
         @(posedge clk);  // consume extra cycle for timing alignment
       end else begin
-        // Two extra cycles for slow-path (lost-best) to settle:
-        //   cycle+1: bitmap→encoder resolves, mirror BRAM read issued.
-        //   cycle+2: mirror BRAM data arrives, best_qty final.
-        // Fast-path values are stable after cycle+1; the extra wait is harmless.
-        repeat (2) @(posedge clk);
-        #1;
+        // With PIPE_CYCLES=3 both fast and slow paths settle at out_valid;
+        // no extra wait needed.
         ref_best_bid(exp_bid_px, exp_bid_qty);
         ref_best_ask(exp_ask_px, exp_ask_qty);
         if (best_bid_px !== exp_bid_px || best_bid_qty !== exp_bid_qty ||
