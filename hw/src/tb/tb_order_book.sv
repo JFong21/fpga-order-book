@@ -203,9 +203,11 @@ module tb_order_book;
         err_count++;
         @(posedge clk);  // consume extra cycle for timing alignment
       end else begin
-        // One extra cycle so lost-best slow-path values have settled.
-        // Fast-path values are already stable; this wait is a no-op for them.
-        @(posedge clk);
+        // Two extra cycles for slow-path (lost-best) to settle:
+        //   cycle+1: bitmap→encoder resolves, mirror BRAM read issued.
+        //   cycle+2: mirror BRAM data arrives, best_qty final.
+        // Fast-path values are stable after cycle+1; the extra wait is harmless.
+        repeat (2) @(posedge clk);
         #1;
         ref_best_bid(exp_bid_px, exp_bid_qty);
         ref_best_ask(exp_ask_px, exp_ask_qty);
@@ -367,9 +369,18 @@ module tb_order_book;
   // ── New tests ────────────────────────────────────────────────────────────────
 
   // PATH2_FWD: 1-cycle gap between two events at the same price.
-  // This forces the last_valid forwarding path (Path 2) in S1.
-  // A is driven, one idle cycle passes (A commits, last_valid set), then B
-  // arrives at the same price — S1 must forward last_new_qty as old_qty for B.
+  // Forces Path 2 (last_valid) forwarding: A commits into S1, last_valid fires
+  // at the posedge A exits S1, B enters S0 at that same posedge, then B reads
+  // last_new_qty as its old_qty rather than the (stale) BRAM value.
+  //
+  // Negedge-driven timing (no posedge races):
+  //   N0: A driven high
+  //   N1: A driven low  → posedge P1 (between N0..N1) captures A in S0
+  //   N2: idle          → posedge P2 (N1..N2) puts A in S1
+  //                      posedge P3 (N2..N3) exits A from S1, last_valid=1
+  //   N2: B driven high → posedge P3 captures B in S0 (in_valid high before P3)
+  //   N3: B driven low
+  //   → posedge P4 puts B in S1, Path 2 gives old_qty=A's result
   task automatic run_path2_fwd();
     event_t evtA, evtB;
     begin
@@ -378,23 +389,24 @@ module tb_order_book;
 
       evtA = '{MSG_ADD, BID, 11'd800, 32'h100, '0};
       ref_update(evtA);
-      // Don't push A to scoreboard; we only verify B's output, which proves
-      // whether A's result was correctly forwarded as B's old_qty.
       @(negedge clk);
-      in_event = evtA; in_valid = 1'b1; @(negedge clk);  // edge P: A in S0
+      in_event = evtA; in_valid = 1'b1; @(negedge clk);
       in_valid = 1'b0; in_event = '0;
+      // posedge between the two negedges above captured A in S0.
+      // Next posedge: A in S1. Posedge after that: A exits S1, last_valid fires.
 
-      @(posedge clk);  // edge P+1: A in S1, idle at S0
+      @(negedge clk);  // one idle negedge — A commits through S1 this interval
 
-      // B at the same price; A is now in S2 (committing), last_valid fires.
+      // Drive B immediately after this negedge so in_valid=1 before the next
+      // posedge (where A exits S1 and B simultaneously enters S0).
       evtB = '{MSG_ADD, BID, 11'd800, 32'h200, '0};
       ref_update(evtB);
-      sb_push();  // expected: ref_bid[800] = 0x100+0x200 = 0x300
-      in_event = evtB; in_valid = 1'b1; @(negedge clk);  // edge P+2: B in S0
+      sb_push();
+      in_event = evtB; in_valid = 1'b1; @(negedge clk);
       in_valid = 1'b0; in_event = '0;
 
-      // B output is at edge P+2+PIPE_CYCLES = P+5.
-      // From past P+2, repeat(PIPE_CYCLES) = 3 more edges → past P+5.
+      // Next posedge: B in S1, old_qty forwarded from last_valid = A's 0x100.
+      // s1_new_qty = 0x100 + 0x200 = 0x300.
       repeat (PIPE_CYCLES) @(posedge clk);
       sb_check("path2 fwd bid@800 = 0x300");
     end

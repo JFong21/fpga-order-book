@@ -38,8 +38,8 @@ module order_book #(
   logic [QTY_BITS_P-1:0]     s1_old_qty, s1_new_qty;
 
   // best_tracker outputs
-  logic [PRICE_BITS_P-1:0]   s2_best_bid_px,  s2_best_ask_px;
-  logic [QTY_BITS_P-1:0]     s2_best_bid_qty, s2_best_ask_qty;
+  logic [PRICE_BITS_P-1:0]   s1_best_bid_px,  s1_best_ask_px;
+  logic [QTY_BITS_P-1:0]     s1_best_bid_qty, s1_best_ask_qty;
 
   // Forwarding state
   logic                      last_valid, last_side;
@@ -48,9 +48,8 @@ module order_book #(
 
   logic                      overflow_seen;
 
-  // Post-reset flush state: count 0..LEVELS_P-1 writing zero to every BRAM
-  // address via port B. The MSB going high signals completion; in_ready is
-  // held low until then. Port B is idle during flush (s1_valid=0).
+  // Post-reset flush: count 0..LEVELS_P-1 writing zero to every BRAM address
+  // via port B. MSB going high signals done; in_ready held low until then.
   logic [ADDR_BITS_P:0]      flush_cnt;
   logic                      flushing;
 
@@ -62,13 +61,12 @@ module order_book #(
   assign rd_bid_addr = in_event.price_idx[ADDR_BITS_P-1:0];
   assign rd_ask_addr = in_event.price_idx[ADDR_BITS_P-1:0];
 
-  // Port B: flush writes take priority; normal commit path used once live.
-  assign bid_b_we    = flushing ? 1'b1                         : (s1_valid && (s1_event.side == BID));
-  assign ask_b_we    = flushing ? 1'b1                         : (s1_valid && (s1_event.side == ASK));
-  assign bid_b_addr  = flushing ? flush_cnt[ADDR_BITS_P-1:0]  : s1_event.price_idx[ADDR_BITS_P-1:0];
-  assign ask_b_addr  = flushing ? flush_cnt[ADDR_BITS_P-1:0]  : s1_event.price_idx[ADDR_BITS_P-1:0];
-  assign bid_b_wdata = flushing ? '0                           : s1_new_qty;
-  assign ask_b_wdata = flushing ? '0                           : s1_new_qty;
+  assign bid_b_we    = flushing ? 1'b1                          : (s1_valid && (s1_event.side == BID));
+  assign ask_b_we    = flushing ? 1'b1                          : (s1_valid && (s1_event.side == ASK));
+  assign bid_b_addr  = flushing ? flush_cnt[ADDR_BITS_P-1:0]   : s1_event.price_idx[ADDR_BITS_P-1:0];
+  assign ask_b_addr  = flushing ? flush_cnt[ADDR_BITS_P-1:0]   : s1_event.price_idx[ADDR_BITS_P-1:0];
+  assign bid_b_wdata = flushing ? '0                            : s1_new_qty;
+  assign ask_b_wdata = flushing ? '0                            : s1_new_qty;
 
   initial begin
     if (PIPE_CYCLES_P != 2)
@@ -102,10 +100,10 @@ module order_book #(
     .commit_side  (s1_event.side),
     .commit_px    (s1_event.price_idx),
     .commit_qty   (s1_new_qty),
-    .best_bid_px   (s2_best_bid_px),
-    .best_bid_qty  (s2_best_bid_qty),
-    .best_ask_px   (s2_best_ask_px),
-    .best_ask_qty  (s2_best_ask_qty)
+    .best_bid_px   (s1_best_bid_px),
+    .best_bid_qty  (s1_best_bid_qty),
+    .best_ask_px   (s1_best_ask_px),
+    .best_ask_qty  (s1_best_ask_qty)
   );
 
   // ── Quantity arithmetic ────────────────────────────────────────────────────
@@ -153,7 +151,7 @@ module order_book #(
   // ── Flush counter ─────────────────────────────────────────────────────────
 
   always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n)      flush_cnt <= '0;
+    if (!rst_n)        flush_cnt <= '0;
     else if (flushing) flush_cnt <= flush_cnt + 1'b1;
   end
 
@@ -170,50 +168,28 @@ module order_book #(
     end
   end
 
-  // ── S1: resolve old_qty with forwarding ───────────────────────────────────
-  // Priority:
-  //   1. S1 holds a result for the same (side, price) → forward s1_new_qty.
-  //   2. Last committed event hit the same (side, price) → forward last_new_qty.
-  //   3. Otherwise: BRAM read from S0. Clean post-flush, so no validity mask needed.
+  // ── S1: resolve old_qty, commit, track forwarding ─────────────────────────
+  // Priority for old_qty:
+  //   1. S1 currently holds a result for same (side, price) → forward s1_new_qty.
+  //   2. Last committed event was same (side, price) → forward last_new_qty.
+  //   3. Otherwise: BRAM read from S0. Clean post-flush, no validity mask needed.
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      s1_valid   <= 1'b0;
-      s1_event   <= '0;
-      s1_old_qty <= '0;
-    end else begin
-      s1_valid <= s0_valid;
-      if (s0_valid) begin
-        s1_event <= s0_event;
-        if (s1_valid && (s0_event.side == s1_event.side) &&
-            (s0_event.price_idx == s1_event.price_idx))
-          s1_old_qty <= s1_new_qty;
-        else if (last_valid && (s0_event.side == last_side) &&
-                 (s0_event.price_idx == last_addr))
-          s1_old_qty <= last_new_qty;
-        else
-          s1_old_qty <= (s0_event.side == BID) ? bid_a_rdata : ask_a_rdata;
-      end
-    end
-  end
-
-  // ── S2: commit ────────────────────────────────────────────────────────────
-
-  always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
+      s1_valid      <= 1'b0;
       s2_valid      <= 1'b0;
+      s1_event      <= '0;
+      s1_old_qty    <= '0;
       last_valid    <= 1'b0;
       last_side     <= 1'b0;
       last_addr     <= '0;
       last_new_qty  <= '0;
       overflow_seen <= 1'b0;
     end else begin
-      s2_valid <= s1_valid;
-
+      // Snapshot current S1 commit into forwarding registers before S1 updates.
       if (s1_valid) begin
         if (s1_event.msg_type == MSG_ADD && add_overflow(s1_old_qty, s1_event.qty))
           overflow_seen <= 1'b1;
-
         last_valid   <= 1'b1;
         last_side    <= s1_event.side;
         last_addr    <= s1_event.price_idx;
@@ -221,15 +197,30 @@ module order_book #(
       end else begin
         last_valid <= 1'b0;
       end
+
+      // Advance pipeline.
+      s2_valid <= s1_valid;
+      s1_valid <= s0_valid;
+      if (s0_valid) begin
+        s1_event <= s0_event;
+        if (s1_valid && (s0_event.side == s1_event.side) &&
+            (s0_event.price_idx == s1_event.price_idx))
+          s1_old_qty <= s1_new_qty;                                    // Path 1
+        else if (last_valid && (s0_event.side == last_side) &&
+                 (s0_event.price_idx == last_addr))
+          s1_old_qty <= last_new_qty;                                  // Path 2
+        else
+          s1_old_qty <= (s0_event.side == BID) ? bid_a_rdata : ask_a_rdata; // Path 3
+      end
     end
   end
 
   // ── Outputs ───────────────────────────────────────────────────────────────
 
   assign out_valid    = s2_valid;
-  assign best_bid_px  = s2_best_bid_px;
-  assign best_bid_qty = s2_best_bid_qty;
-  assign best_ask_px  = s2_best_ask_px;
-  assign best_ask_qty = s2_best_ask_qty;
+  assign best_bid_px  = s1_best_bid_px;
+  assign best_bid_qty = s1_best_bid_qty;
+  assign best_ask_px  = s1_best_ask_px;
+  assign best_ask_qty = s1_best_ask_qty;
 
 endmodule
