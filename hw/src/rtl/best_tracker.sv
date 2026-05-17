@@ -50,8 +50,15 @@ module best_tracker #(
   // has been updated and the encoder can find the correct replacement.
   logic                    lost_best_bid, lost_best_ask;
 
-  assign bid_mirror_rd_addr = enc_bid_px[ADDR_BITS_P-1:0];
-  assign ask_mirror_rd_addr = enc_ask_px[ADDR_BITS_P-1:0];
+  // Registered encoder outputs: break the bitmap→encoder→BRAM-addr timing path.
+  // enc_bid_px_r is correct one cycle after bid_bitmap is updated.
+  logic [PRICE_BITS_P-1:0] enc_bid_px_r, enc_ask_px_r;
+  logic                    enc_bid_found_r, enc_ask_found_r;
+  // Delayed lost-best flags: processing uses enc_*_px_r which is 1 cycle behind.
+  logic                    lost_best_bid_d, lost_best_ask_d;
+
+  assign bid_mirror_rd_addr = enc_bid_px_r[ADDR_BITS_P-1:0];
+  assign ask_mirror_rd_addr = enc_ask_px_r[ADDR_BITS_P-1:0];
   assign bid_mirror_we      = commit_valid && (commit_side == BID);
   assign ask_mirror_we      = commit_valid && (commit_side == ASK);
 
@@ -160,6 +167,26 @@ module best_tracker #(
     enc_ask_found = |ask_bitmap;
   end
 
+  // Register encoder outputs and lost-best delay flags.
+  // Critical: breaks bitmap→encoder→BRAM-read-addr path across a FF boundary.
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      enc_bid_px_r    <= '0;
+      enc_ask_px_r    <= '0;
+      enc_bid_found_r <= 1'b0;
+      enc_ask_found_r <= 1'b0;
+      lost_best_bid_d <= 1'b0;
+      lost_best_ask_d <= 1'b0;
+    end else begin
+      enc_bid_px_r    <= enc_bid_px;
+      enc_ask_px_r    <= enc_ask_px;
+      enc_bid_found_r <= enc_bid_found;
+      enc_ask_found_r <= enc_ask_found;
+      lost_best_bid_d <= lost_best_bid;
+      lost_best_ask_d <= lost_best_ask;
+    end
+  end
+
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       best_bid_px_r       <= '0;
@@ -184,19 +211,23 @@ module best_tracker #(
         ask_qty_from_mirror <= 1'b0;
       end
 
-      // Resolve a lost-best event from the previous cycle. bid_bitmap is now
-      // updated, so enc_bid_px correctly identifies the next occupied level.
-      // Kick off the mirror BRAM read for its qty; result arrives next cycle.
-      if (lost_best_bid) begin
-        best_bid_px_r       <= enc_bid_found ? enc_bid_px : '0;
-        bid_qty_from_mirror <= enc_bid_found;
-        lost_best_bid       <= 1'b0;
+      // Cycle 1 after lost-best commit: bitmap updated, encoder running.
+      // Clear the flag so _d picks it up next cycle; don't process yet because
+      // enc_bid_px_r is still the stale pre-commit value this cycle.
+      if (lost_best_bid) lost_best_bid <= 1'b0;
+      if (lost_best_ask) lost_best_ask <= 1'b0;
+
+      // Cycle 2 after lost-best commit: enc_*_px_r is now correct (registered
+      // from the previous cycle's encoder result on the updated bitmap).
+      // Mirror BRAM read address is enc_*_px_r; data arrives this cycle's NBA.
+      if (lost_best_bid_d) begin
+        best_bid_px_r       <= enc_bid_found_r ? enc_bid_px_r : '0;
+        bid_qty_from_mirror <= enc_bid_found_r;
       end
 
-      if (lost_best_ask) begin
-        best_ask_px_r       <= enc_ask_found ? enc_ask_px : '0;
-        ask_qty_from_mirror <= enc_ask_found;
-        lost_best_ask       <= 1'b0;
+      if (lost_best_ask_d) begin
+        best_ask_px_r       <= enc_ask_found_r ? enc_ask_px_r : '0;
+        ask_qty_from_mirror <= enc_ask_found_r;
       end
 
       if (commit_valid) begin
