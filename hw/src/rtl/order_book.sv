@@ -33,7 +33,7 @@ module order_book #(
   logic [QTY_BITS_P-1:0]     bid_b_wdata, ask_b_wdata;
 
   // Pipeline stage registers
-  logic                      s0_valid, s1_valid, s2_valid, s3_valid, s4_valid;
+  logic                      s0_valid, s1_valid, s2_valid, s3_valid;
   event_t                    s0_event, s1_event;
   logic [QTY_BITS_P-1:0]     s1_old_qty, s1_new_qty;
 
@@ -69,8 +69,8 @@ module order_book #(
   assign ask_b_wdata = flushing ? '0                            : s1_new_qty;
 
   initial begin
-    if (PIPE_CYCLES_P != 4)
-      $error("order_book currently supports PIPE_CYCLES_P=4 only");
+    if (PIPE_CYCLES_P != 3)
+      $error("order_book currently supports PIPE_CYCLES_P=3 only");
   end
 
   // ── BRAM instances ─────────────────────────────────────────────────────────
@@ -179,7 +179,6 @@ module order_book #(
       s1_valid      <= 1'b0;
       s2_valid      <= 1'b0;
       s3_valid      <= 1'b0;
-      s4_valid      <= 1'b0;
       s1_event      <= '0;
       s1_old_qty    <= '0;
       last_valid    <= 1'b0;
@@ -201,7 +200,6 @@ module order_book #(
       end
 
       // Advance pipeline.
-      s4_valid <= s3_valid;
       s3_valid <= s2_valid;
       s2_valid <= s1_valid;
       s1_valid <= s0_valid;
@@ -221,7 +219,7 @@ module order_book #(
 
   // ── Outputs ───────────────────────────────────────────────────────────────
 
-  assign out_valid    = s4_valid;
+  assign out_valid    = s3_valid;
   assign best_bid_px  = s1_best_bid_px;
   assign best_bid_qty = s1_best_bid_qty;
   assign best_ask_px  = s1_best_ask_px;
