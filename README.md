@@ -17,7 +17,9 @@ The current repository includes the architecture sketch, BRAM primitive, and a b
 - `hw/src/rtl/order_book_top.sv`: top-level wrapper stub for integration signals.
 - `hw/src/rtl/util/bram_2p.sv`: simple behavioral dual-port BRAM model.
 - `hw/src/tb/tb_order_book.sv`: testbench scaffold for direct `order_book` simulation.
-- `hw/scripts/makefile`: intended `iverilog` simulation flow.
+- `hw/model/`: Python reference model.
+- `hw/dv/`: cocotb tests and the mutation script.
+- `Makefile`: `make test`.
 
 ## Event Format
 
@@ -32,7 +34,7 @@ Default package parameters:
 - `LEVELS = 2048`
 - `PRICE_BITS = $clog2(2048)` which is 11 bits
 - `QTY_BITS = 32`
-- `PIPE_CYCLES = 2`
+- `PIPE_CYCLES = 5`
 
 ## Intended Architecture
 
@@ -79,16 +81,21 @@ Main risks in the current RTL:
 - missing best-price maintenance,
 - incomplete test coverage.
 
-## Simulation Intent
+## Running the tests
 
-The provided makefile is set up for `iverilog`:
+Needs Verilator 5.020+ and Python with `cocotb==1.9.2` (`pip install -r hw/dv/requirements.txt`).
 
-```make
-make -f hw/scripts/makefile sim
-make -f hw/scripts/makefile run
+```sh
+make test        # SystemVerilog testbench (132 checks), then the cocotb tests
+make dv SEED=7 N_EVENTS=20000
+make mutate      # inject 13 known bugs into the RTL, check every one is caught
 ```
 
-On this machine, `make` was not installed, so I did not validate the compile flow here.
+`hw/model/orderbook_model.py` is the reference model. The cocotb tests in `hw/dv/` drive
+events at full rate (one per clock, plus runs with random idle cycles) and check every
+`out_valid` against it: directed cases, same-price runs that exercise forwarding,
+clearing the best level with more events right behind, random streams over a narrow
+and the full price range, and reset mid-stream.
 
 ## Windows Vivado Flow
 

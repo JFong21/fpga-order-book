@@ -33,7 +33,10 @@ module order_book #(
   logic [QTY_BITS_P-1:0]     bid_b_wdata, ask_b_wdata;
 
   // Pipeline stage registers
-  logic                      s0_valid, s1_valid, s2_valid, s3_valid;
+  logic                      s0_valid, s1_valid;
+  // s1_valid delayed through the best tracker: out_valid = out_pipe[TRACK_LAT-1]
+  localparam int TRACK_LAT = 4;   // best_tracker latency from commit (S1) to outputs
+  logic [TRACK_LAT-1:0]      out_pipe;
   event_t                    s0_event, s1_event;
   logic [QTY_BITS_P-1:0]     s1_old_qty, s1_new_qty;
 
@@ -69,8 +72,9 @@ module order_book #(
   assign ask_b_wdata = flushing ? '0                            : s1_new_qty;
 
   initial begin
-    if (PIPE_CYCLES_P != 3)
-      $error("order_book currently supports PIPE_CYCLES_P=3 only");
+    // accept edge -> S0, S1 commit, then TRACK_LAT cycles in best_tracker
+    if (PIPE_CYCLES_P != 1 + TRACK_LAT)
+      $error("order_book: PIPE_CYCLES_P must be %0d", 1 + TRACK_LAT);
   end
 
   // ── BRAM instances ─────────────────────────────────────────────────────────
@@ -177,8 +181,7 @@ module order_book #(
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       s1_valid      <= 1'b0;
-      s2_valid      <= 1'b0;
-      s3_valid      <= 1'b0;
+      out_pipe      <= '0;
       s1_event      <= '0;
       s1_old_qty    <= '0;
       last_valid    <= 1'b0;
@@ -200,8 +203,7 @@ module order_book #(
       end
 
       // Advance pipeline.
-      s3_valid <= s2_valid;
-      s2_valid <= s1_valid;
+      out_pipe <= {out_pipe[TRACK_LAT-2:0], s1_valid};
       s1_valid <= s0_valid;
       if (s0_valid) begin
         s1_event <= s0_event;
@@ -219,7 +221,7 @@ module order_book #(
 
   // ── Outputs ───────────────────────────────────────────────────────────────
 
-  assign out_valid    = s3_valid;
+  assign out_valid    = out_pipe[TRACK_LAT-1];
   assign best_bid_px  = s1_best_bid_px;
   assign best_bid_qty = s1_best_bid_qty;
   assign best_ask_px  = s1_best_ask_px;

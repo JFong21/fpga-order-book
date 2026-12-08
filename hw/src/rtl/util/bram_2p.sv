@@ -42,5 +42,6 @@ module bram_2p #(
       end
     `endif
   end
-  // TODO: Verify the BRAM functionality by writing to sequential addresses
+  // Read-first: a read of the address the other port writes on the same edge
+  // returns the old contents. best_side's mirror depends on this.
 endmodule

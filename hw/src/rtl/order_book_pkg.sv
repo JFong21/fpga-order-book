@@ -15,7 +15,7 @@ package order_book_pkg;
   parameter int PRICE_BITS  = $clog2(2048); // 11 bits for price index
   parameter int QTY_BITS    = 32;
   parameter int LEVELS      = 2048;
-  parameter int PIPE_CYCLES = 3;
+  parameter int PIPE_CYCLES = 5; // accept edge to out_valid
 
   typedef struct packed {
     msg_e                      msg_type;

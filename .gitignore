@@ -16,3 +16,5 @@ hw/sim/work/
 hw/build/
 __pycache__/
 .venv/
+hw/dv/sim_build/
+hw/dv/results.xml

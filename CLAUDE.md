@@ -26,17 +26,13 @@ Early SystemVerilog prototype of a fixed-latency level-2 order book for FPGA. Ac
 
 Build artifacts land in `hw/build/xsim/`. The script runs three stages: `xvlog` (compile) → `xelab` (elaborate) → `xsim` (simulate).
 
-### Icarus Verilog (alternative, requires `make`)
+### Verilator + cocotb (Linux, CI-friendly)
 
 ```bash
-# From hw/scripts/
-make sim       # compile only
-make run       # compile + run
-make waves     # open GTKWave
-make clean
+make test     # SV testbench, then cocotb tests against hw/model/orderbook_model.py
+make dv SEED=7 N_EVENTS=20000
+make mutate   # every injected bug must be caught
 ```
-
-Wave viewer config is at `hw/sim/waves/order_book.gtkw`.
 
 ## Architecture
 
@@ -66,7 +62,7 @@ Defined in `hw/scripts/filelist_order_book.f`:
 | `PRICE_BITS` | 11 | Address bits → 2048 price levels |
 | `QTY_BITS` | 32 | Quantity field width |
 | `LEVELS` | 2048 | Number of price levels per side |
-| `PIPE_CYCLES` | 2 | Fixed pipeline latency (only 2 is supported) |
+| `PIPE_CYCLES` | 5 | Accept edge to `out_valid` (1 for S0/S1 + 4 in best_tracker) |
 
 ### Pipeline Stages (`order_book.sv`)
 
