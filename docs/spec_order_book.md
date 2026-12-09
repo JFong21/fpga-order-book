@@ -56,7 +56,8 @@
 - `in_ready` remains high in this core version
 - An event is accepted on `in_valid && in_ready`
 - Throughput target is one accepted event every clock cycle
-- `PIPE_CYCLES = 3`
+- `PIPE_CYCLES = 5`: an event accepted at clock edge N has `out_valid` and its
+  outputs after edge N+5, whether or not other events follow it back to back
 - `out_valid` pulses once for each accepted event
 - When `out_valid` is high, best bid and best ask correspond to the post-update state for that event
 
