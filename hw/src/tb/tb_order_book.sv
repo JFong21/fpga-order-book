@@ -203,8 +203,8 @@ module tb_order_book;
         err_count++;
         @(posedge clk);  // consume extra cycle for timing alignment
       end else begin
-        // With PIPE_CYCLES=3 both fast and slow paths settle at out_valid;
-        // no extra wait needed.
+        // Every event takes the same path through best_tracker, so the
+        // outputs are final when out_valid fires.
         ref_best_bid(exp_bid_px, exp_bid_qty);
         ref_best_ask(exp_ask_px, exp_ask_qty);
         if (best_bid_px !== exp_bid_px || best_bid_qty !== exp_bid_qty ||
