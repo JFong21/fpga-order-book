@@ -1,18 +1,6 @@
 # Vivado/XSim User Guide
 
-This workspace now supports a Windows-friendly simulation flow using Vivado 2023.2 and XSim.
-
-The goal is simple:
-- compile the SystemVerilog sources,
-- elaborate the `tb_order_book` testbench,
-- run the simulation,
-- inspect internal signals and waveforms in Vivado's built-in viewer.
-
-## What Was Added
-
-- `hw/scripts/filelist_order_book.f`: source list for the order book simulation
-- `hw/scripts/run_xsim.ps1`: PowerShell wrapper for `xvlog`, `xelab`, and `xsim`
-- `hw/scripts/xsim_view_all.tcl`: simple batch TCL that logs all waves and runs the simulation
+Running the testbench on Windows with Vivado 2023.2 and XSim.
 
 ## Prerequisites
 
@@ -22,7 +10,7 @@ One of these must be true:
 - `xvlog`, `xelab`, and `xsim` are already on your `PATH`
 - or you pass the Vivado `bin` directory to the script with `-VivadoBin`
 
-Typical Vivado bin path on this machine:
+For example:
 
 ```powershell
 J:\Xilinx\Vivado\2023.2\bin
@@ -102,12 +90,6 @@ Common files in that directory include:
 - `xvlog.log`
 - resolved file lists used by the launcher
 - `xelab` and `xsim` outputs
-
-## Current Project Status
-
-The workspace flow is set up, but the current RTL is still incomplete.
-
-Expect compile errors in `hw/src/rtl/order_book.sv` until the prototype is cleaned up. The simulator flow is now ready; the design itself still needs RTL fixes.
 
 ## How To Extend The Flow
 
